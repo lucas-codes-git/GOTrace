@@ -2,9 +2,7 @@ package metrolinx
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/http"
 )
 
 type FeedMessage struct {
@@ -60,30 +58,11 @@ type VehicleDescriptor struct {
 }
 
 func (c *Client) FetchVehiclePositions(ctx context.Context) (*FeedMessage, error) {
-	url := fmt.Sprintf("%s//api/V1/Gtfs/Feed/VehiclePosition?key=%s", c.BaseURL, c.MetrolinxKey)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil,
-			fmt.Errorf("making vehicle position requeest: %w", err)
-	}
-
-	resp, err := c.HTTPClient.Do(req)
-	if err != nil {
-		return nil,
-			fmt.Errorf("making request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil,
-			fmt.Errorf("unexpected status code: %d", resp.StatusCode)
-	}
-
 	var result FeedMessage
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	err := c.Get(ctx, "Gtfs/Feed/VehiclePosition", &result)
+	if err != nil {
 		return nil,
-			fmt.Errorf("decoding vehicle positions: %w", err)
+			fmt.Errorf("fetching vehicle data: %w", err)
 	}
 
 	return &result, nil
