@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	"gotrace/internal/api"
 	"gotrace/internal/feeds/metrolinx"
 	"gotrace/internal/gtfs"
 )
@@ -84,7 +85,7 @@ func TestJoinVehiclePositionsMapsTripToStaticShape(t *testing.T) {
 			},
 		},
 		RoutesByID: map[string]gtfs.Route{
-			"route-static": {ID: "route-static", ShortName: "GO"},
+			"route-static": {ID: "route-static", ShortName: "GO", IsRail: true},
 		},
 		StopsByID: map[string]gtfs.Stop{
 			"stop-1": {ID: "stop-1", Name: "Union Station"},
@@ -156,7 +157,15 @@ func TestJoinVehiclePositionsWithoutTripUpdatesHasNoEstimatedStops(t *testing.T)
 		},
 	}
 
-	snapshot := joinVehiclePositions(feed, nil, &gtfs.StaticData{})
+	staticData := &gtfs.StaticData{
+		TripsByID: map[string]gtfs.Trip{
+			"trip-1": {ID: "trip-1", RouteID: "route-1"},
+		},
+		RoutesByID: map[string]gtfs.Route{
+			"route-1": {ID: "route-1", ShortName: "LW", IsRail: true},
+		},
+	}
+	snapshot := joinVehiclePositions(feed, nil, staticData)
 	if len(snapshot.Trains) != 1 {
 		t.Fatalf("got %d trains, want 1", len(snapshot.Trains))
 	}
@@ -170,4 +179,81 @@ func TestJoinVehiclePositionsWithoutTripUpdatesHasNoEstimatedStops(t *testing.T)
 
 func sequencePointer(sequence uint32) *uint32 {
 	return &sequence
+}
+
+func TestApplyTripStopsUsesSequenceOrderAndRemainingCount(t *testing.T) {
+	staticData := &gtfs.StaticData{
+		StopIDs: []string{"origin", "middle", "terminal", "next"},
+		StopsByID: map[string]gtfs.Stop{
+			"origin":   {ID: "origin", Name: "Origin"},
+			"middle":   {ID: "middle", Name: "Middle"},
+			"terminal": {ID: "terminal", Name: "Terminal"},
+			"next":     {ID: "next", Name: "Next"},
+		},
+		StopTimesByTrip: map[string][]gtfs.ScheduledStop{
+			"trip-1": {
+				{StopIndex: 2, StopSequence: 5},
+				{StopIndex: 0, StopSequence: 1},
+				{StopIndex: 1, StopSequence: 3},
+				{StopIndex: 3, StopSequence: 4},
+			},
+		},
+	}
+	train := &api.Train{CurrentStopSequence: sequencePointer(3)}
+
+	applyTripStops(train, staticData, "trip-1")
+
+	if train.OriginStopName != "Origin" || train.TerminalStopName != "Terminal" {
+		t.Fatalf("got origin %q and terminal %q", train.OriginStopName, train.TerminalStopName)
+	}
+	if train.StopCount != 4 {
+		t.Fatalf("got stop count %d, want 4", train.StopCount)
+	}
+	if train.RemainingStopCount != 2 {
+		t.Fatalf("got remaining stop count %d, want 2", train.RemainingStopCount)
+	}
+}
+
+func TestJoinAlertsKeepsActiveAlertsWithEnglishTextAndSortedRoutes(t *testing.T) {
+	start := uint64(1_800_000_000)
+	feed := &metrolinx.AlertsFeedMessage{
+		Entity: []metrolinx.AlertEntity{
+			{ID: "no-alert"},
+			{
+				ID: "alert-1",
+				Alert: &metrolinx.Alert{
+					ActivePeriod: []metrolinx.TimeRange{{Start: &start}},
+					InformedEntity: []metrolinx.EntitySelector{
+						{RouteID: "LW", StopID: "UN"},
+						{RouteID: "KI"},
+						{RouteID: "LW"},
+					},
+					HeaderText: &metrolinx.TranslatedString{Translation: []metrolinx.Translation{
+						{Text: "Trabajo en la vía", Language: "es"},
+						{Text: "Track work", Language: "en"},
+					}},
+					DescriptionText: &metrolinx.TranslatedString{Translation: []metrolinx.Translation{
+						{Text: "Expect delays", Language: "en"},
+					}},
+					Effect:        "DETOUR",
+					SeverityLevel: "WARNING",
+				},
+			},
+		},
+	}
+
+	alerts := joinAlerts(feed)
+	if len(alerts) != 1 {
+		t.Fatalf("len(alerts) = %d, want 1", len(alerts))
+	}
+	alert := alerts[0]
+	if alert.ID != "alert-1" || alert.Header != "Track work" || alert.Description != "Expect delays" {
+		t.Fatalf("alert = %+v, want English header and description", alert)
+	}
+	if len(alert.RouteIDs) != 2 || alert.RouteIDs[0] != "KI" || alert.RouteIDs[1] != "LW" {
+		t.Fatalf("RouteIDs = %v, want [KI LW]", alert.RouteIDs)
+	}
+	if alert.Start == nil || alert.Start.Unix() != int64(start) || alert.End != nil {
+		t.Fatalf("Start/End = %v/%v, want start only", alert.Start, alert.End)
+	}
 }

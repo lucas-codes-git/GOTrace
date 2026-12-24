@@ -16,11 +16,17 @@ export interface Train {
   stop_name?: string
   current_stop_sequence?: number
   upcoming_stops?: UpcomingStop[]
+  origin_stop_name?: string
+  terminal_stop_name?: string
+  stop_count?: number
+  remaining_stop_count?: number
 }
 
 export interface UpcomingStop {
   stop_id?: string
   stop_name?: string
+  latitude?: number
+  longitude?: number
   stop_sequence?: number
   arrival_time?: string
   departure_time?: string
@@ -46,6 +52,23 @@ export interface TransitRoute {
 
 export interface RouteList {
   routes: TransitRoute[]
+}
+
+export interface Stop {
+  id: string
+  name: string
+  latitude: number
+  longitude: number
+  route_id: string
+  route_ids: string[]
+}
+
+export interface StopList {
+  stops: Stop[]
+}
+
+export function fetchStops(signal?: AbortSignal): Promise<StopList> {
+  return getJSON<StopList>('/api/stops', signal)
 }
 
 export interface ShapeFeature {
@@ -82,6 +105,22 @@ export function fetchTrains(signal?: AbortSignal): Promise<TrainSnapshot> {
 
 export function fetchRoutes(signal?: AbortSignal): Promise<RouteList> {
   return getJSON<RouteList>('/api/routes', signal)
+}
+
+export interface ServiceAlert {
+  id: string
+  header?: string
+  description?: string
+  effect?: string
+  severity?: string
+  route_ids?: string[]
+  stop_ids?: string[]
+  start?: string
+  end?: string
+}
+
+export function fetchAlerts(signal?: AbortSignal): Promise<{ alerts: ServiceAlert[] }> {
+  return getJSON<{ alerts: ServiceAlert[] }>('/api/alerts', signal)
 }
 
 export function fetchRouteShapes(

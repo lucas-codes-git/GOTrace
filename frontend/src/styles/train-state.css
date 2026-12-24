@@ -1,0 +1,60 @@
+.train-state {
+  min-height: 42px;
+  gap: 8px;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  color: #43514e;
+  font-size: 11px;
+}
+
+.state-indicator {
+  width: 7px;
+  height: 7px;
+}
+
+.state-age {
+  margin-left: auto;
+  color: #858c89;
+  font-family: var(--mono);
+  font-size: 9px;
+}
+
+.position-readout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.position-readout > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.position-readout strong {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.reported-stop {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+
+.reported-stop strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.reported-stop > span:last-child {
+  color: #858c89;
+  font-family: var(--mono);
+  font-size: 9px;
+}

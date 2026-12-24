@@ -17,8 +17,10 @@ type Handler struct {
 	staticData      *gtfs.StaticData
 	shapeIDsByRoute map[string][]string
 
-	mu       sync.RWMutex
-	snapshot *Snapshot
+	mu        sync.RWMutex
+	snapshot  *Snapshot
+	alerts    []ServiceAlert
+	railStops []Stop
 }
 
 type Snapshot struct {
@@ -48,11 +50,18 @@ type Train struct {
 	StopName            string     `json:"stop_name,omitempty"`
 	CurrentStopSequence *uint32    `json:"current_stop_sequence,omitempty"`
 	UpcomingStops       []StopTime `json:"upcoming_stops,omitempty"`
+	OriginStopName      string     `json:"origin_stop_name,omitempty"`
+	TerminalStopName    string     `json:"terminal_stop_name,omitempty"`
+	// StopCount is every stop on the trip. RemainingStopCount counts stops after the current one.
+	StopCount          int `json:"stop_count,omitempty"`
+	RemainingStopCount int `json:"remaining_stop_count,omitempty"`
 }
 
 type StopTime struct {
 	StopID               string     `json:"stop_id,omitempty"`
 	StopName             string     `json:"stop_name,omitempty"`
+	Latitude             *float64   `json:"latitude,omitempty"`
+	Longitude            *float64   `json:"longitude,omitempty"`
 	StopSequence         *uint32    `json:"stop_sequence,omitempty"`
 	ArrivalTime          *time.Time `json:"arrival_time,omitempty"`
 	DepartureTime        *time.Time `json:"departure_time,omitempty"`
@@ -70,8 +79,11 @@ func NewHandler(staticData *gtfs.StaticData) (*Handler, error) {
 		shapeIDsByRoute: make(map[string][]string),
 	}
 	handler.indexRouteShapes()
+	handler.indexRailStops()
 	handler.mux.HandleFunc("GET /api/trains", handler.getTrains)
 	handler.mux.HandleFunc("GET /api/routes", handler.getRoutes)
+	handler.mux.HandleFunc("GET /api/stops", handler.getStops)
+	handler.mux.HandleFunc("GET /api/alerts", handler.getAlerts)
 	handler.mux.HandleFunc("GET /api/routes/{routeID}/shapes", handler.getRouteShapes)
 
 	return handler, nil

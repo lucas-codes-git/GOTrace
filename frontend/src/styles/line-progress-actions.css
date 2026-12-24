@@ -1,0 +1,50 @@
+.line-progress {
+  margin-top: 12px;
+}
+
+.line-progress-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #e3e6e4;
+}
+
+.line-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #1479a8;
+  transition: width 1s linear;
+}
+
+.line-progress-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.train-card .card-actions {
+  margin: 12px 0 0;
+}
+
+.card-actions > button {
+  flex: 1 1 0;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(20, 127, 164, 0.24);
+  border-radius: 10px;
+  background: rgba(20, 127, 164, 0.07);
+  color: #126d8c;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.stop-footer {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}

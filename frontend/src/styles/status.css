@@ -1,0 +1,24 @@
+.caption-kicker,
+.readout-label {
+  color: #68726f;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.live-dot,
+.state-indicator,
+.empty-indicator {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #a6aaa5;
+}
+
+.live-dot.is-live,
+.state-indicator,
+.empty-indicator {
+  background: var(--green);
+  box-shadow: 0 0 0 4px rgba(131, 191, 49, 0.13);
+}

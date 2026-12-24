@@ -43,7 +43,10 @@ type LineStringGeometry struct {
 
 func (h *Handler) getRoutes(w http.ResponseWriter, _ *http.Request) {
 	routeIDs := make([]string, 0, len(h.staticData.RoutesByID))
-	for routeID := range h.staticData.RoutesByID {
+	for routeID, route := range h.staticData.RoutesByID {
+		if !route.IsRail {
+			continue
+		}
 		routeIDs = append(routeIDs, routeID)
 	}
 	sort.Strings(routeIDs)

@@ -15,6 +15,7 @@ type Handler struct {
 type Snapshot = routes.Snapshot
 type Train = routes.Train
 type StopTime = routes.StopTime
+type ServiceAlert = routes.ServiceAlert
 
 func NewHandler(staticData *gtfs.StaticData) (*Handler, error) {
 	routeHandler, err := routes.NewHandler(staticData)
@@ -31,4 +32,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) UpdateSnapshot(snapshot Snapshot) {
 	h.routes.UpdateSnapshot(snapshot)
+}
+
+func (h *Handler) UpdateAlerts(alerts []ServiceAlert) {
+	h.routes.UpdateAlerts(alerts)
 }

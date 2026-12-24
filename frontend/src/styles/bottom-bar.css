@@ -1,0 +1,57 @@
+.bottom-bar {
+  position: absolute;
+  z-index: 4;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid rgba(28, 37, 40, 0.1);
+  border-radius: 999px;
+  background: rgba(250, 250, 247, 0.92);
+  box-shadow: 0 8px 35px rgba(31, 42, 41, 0.08);
+  backdrop-filter: blur(18px);
+}
+
+.bar-button {
+  height: 36px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.bar-button:hover,
+.bar-button[aria-expanded='true'] {
+  background: rgba(28, 37, 40, 0.08);
+}
+
+.bar-button.is-primary {
+  background: #1c2528;
+  color: #fff;
+}
+
+.bar-button:focus-visible,
+.layer-switch:focus-visible,
+.about-toggle:focus-visible {
+  outline: 2px solid #2e9d4a;
+  outline-offset: 2px;
+}
+
+.bar-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  color: #53615f;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+}

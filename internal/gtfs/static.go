@@ -12,10 +12,12 @@ import (
 )
 
 type StaticData struct {
-	TripsByID  map[string]Trip
-	ShapesByID map[string][]ShapePoint
-	RoutesByID map[string]Route
-	StopsByID  map[string]Stop
+	TripsByID       map[string]Trip
+	ShapesByID      map[string][]ShapePoint
+	RoutesByID      map[string]Route
+	StopsByID       map[string]Stop
+	StopIDs         []string
+	StopTimesByTrip map[string][]ScheduledStop
 }
 
 type Trip struct {
@@ -39,6 +41,8 @@ type Route struct {
 	LongName  string
 	Color     string
 	TextColor string
+	// IsRail is true for GTFS rail-type routes (0 tram, 1 subway, 2 rail). Buses are 3.
+	IsRail bool
 }
 
 type Stop struct {
@@ -56,6 +60,8 @@ func LoadStatic(directory string) (*StaticData, error) {
 		ShapesByID: make(map[string][]ShapePoint),
 		RoutesByID: make(map[string]Route),
 		StopsByID:  make(map[string]Stop),
+
+		StopTimesByTrip: make(map[string][]ScheduledStop),
 	}
 
 	if err := loadRoutes(filepath.Join(directory, "routes.txt"), data); err != nil {
@@ -69,6 +75,9 @@ func LoadStatic(directory string) (*StaticData, error) {
 	}
 	if err := loadShapes(filepath.Join(directory, "shapes.txt"), data); err != nil {
 		return nil, fmt.Errorf("loading shapes: %w", err)
+	}
+	if err := loadStopTimes(filepath.Join(directory, "stop_times.txt"), data); err != nil {
+		return nil, fmt.Errorf("loading stop times: %w", err)
 	}
 
 	for shapeID := range data.ShapesByID {
@@ -93,9 +102,19 @@ func loadRoutes(filename string, data *StaticData) error {
 			LongName:  csvValue(columns, record, "route_long_name"),
 			Color:     csvValue(columns, record, "route_color"),
 			TextColor: csvValue(columns, record, "route_text_color"),
+			IsRail:    isRailRouteType(csvValue(columns, record, "route_type")),
 		}
 		return nil
 	})
+}
+
+func isRailRouteType(routeType string) bool {
+	switch routeType {
+	case "0", "1", "2":
+		return true
+	default:
+		return false
+	}
 }
 
 func loadTrips(filename string, data *StaticData) error {

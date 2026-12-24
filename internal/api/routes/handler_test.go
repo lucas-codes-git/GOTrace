@@ -22,7 +22,7 @@ func TestRoutesAndShapesEndpoints(t *testing.T) {
 			},
 		},
 		RoutesByID: map[string]gtfs.Route{
-			"route-1": {ID: "route-1", ShortName: "GO", Color: "123456"},
+			"route-1": {ID: "route-1", ShortName: "GO", Color: "123456", IsRail: true},
 		},
 	}
 	handler, err := NewHandler(staticData)

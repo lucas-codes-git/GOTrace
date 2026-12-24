@@ -1,195 +1,145 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AttributionControl,
+  LngLatBounds,
   Map as MapLibre,
-  NavigationControl,
   setWorkerUrl,
   type GeoJSONSource,
   type Map as MapLibreMap,
   type ErrorEvent,
 } from 'maplibre-gl'
-import type { FeatureCollection, Point } from 'geojson'
-import {
-  fetchRouteShapes,
-  type ShapeFeature,
-  type Train,
-} from '../api'
-import { TrainModelLayer } from './TrainModelLayer'
+import type { FeatureCollection } from 'geojson'
+import { fetchRouteShapes, type ShapeFeature, type Stop, type Train } from '../api/transit'
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { TrainMotion } from './motion/trainMotion'
+import { buildStopCollection, buildTrailCollection, buildTrainCollection } from './collections'
+import { FOLLOW_PITCH, FOLLOW_ZOOM, updateFollowCamera, type FollowState } from './followCamera'
+import { installTrainLayers } from './layers'
+import { syncPills, type PillElements } from './pills'
+import MapControls from './MapControls'
+import { loadStopPinImage } from './stopPin'
+import { smoothShape } from './motion/shapeCurve'
 
-const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
+const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json'
+const TRAIN_FRAME_INTERVAL_MS = 16
+const TRAIN_FOCUS_ZOOM = 14
 setWorkerUrl(mapWorkerUrl)
-const EMPTY_COLLECTION: FeatureCollection = {
-  type: 'FeatureCollection',
-  features: [],
-}
 
 interface TrainMapProps {
   trains: Train[]
   selectedID?: string
   followedID?: string
+  /** Changing `nonce` fits the map to the whole shape of `routeID`. */
+  wholeLineRequest?: { routeID: string; nonce: number }
+  /** Changing `nonce` eases the map to the stop with `stopID`. */
+  stopFocusRequest?: { stopID: string; nonce: number }
+  /** Changing `nonce` flies the map to the train with `entityID`, without following it. */
+  trainFocusRequest?: { entityID: string; nonce: number }
+  nearMeSignal: number
+  /** Changing `signal` flies the map to Union Station. */
+  unionStationSignal: number
+  /** Route ID to the name shown on each train label. */
+  routeLabels: Record<string, string>
   onSelect: (entityID: string | undefined) => void
+  stops: Stop[]
+  /** Route ID to its hex colour without the leading `#`. */
+  routeColors: Map<string, string>
+  onStopSelect: (stopID: string) => void
 }
 
-function buildTrainCollection(trains: Train[]): FeatureCollection<Point> {
-  return {
-    type: 'FeatureCollection',
-    features: trains.map((train) => ({
-      type: 'Feature',
-      geometry: {
-        type: 'Point',
-        coordinates: [train.longitude, train.latitude],
-      },
-      properties: {
-        entity_id: train.entity_id,
-        route_id: train.route_id ?? '',
-      },
-    })),
-  }
+// Space left for the selected-train panel at the top left.
+const WHOLE_LINE_PADDING = { top: 70, bottom: 120, left: 380, right: 70 }
+// Union Station GO stop_id in the GTFS feed.
+const UNION_STATION_STOP_ID = 'UN'
+const UNION_STATION_ZOOM = 15
+// Zoom buttons step by half a level, and the wheel/trackpad rates are slowed so the view stays close to the city.
+const ZOOM_BUTTON_STEP = 0.5
+const ZOOM_BUTTON_DURATION_MS = 400
+const MIN_ZOOM = 10.5
+const WHEEL_ZOOM_RATE = 1 / 1200
+const TRACKPAD_ZOOM_RATE = 1 / 100
+
+function stepZoom(map: MapLibreMap, delta: number) {
+  map.easeTo({ zoom: map.getZoom() + delta, duration: ZOOM_BUTTON_DURATION_MS })
 }
 
-function addBuildings(map: MapLibreMap) {
-  const style = map.getStyle()
-  if (!style.sources.openmaptiles || map.getLayer('gotrace-3d-buildings')) return
-  const firstLabel = style.layers.find((layer) => layer.type === 'symbol')?.id
-  map.addLayer(
-    {
-      id: 'gotrace-3d-buildings',
-      type: 'fill-extrusion',
-      source: 'openmaptiles',
-      'source-layer': 'building',
-      minzoom: 12,
-      paint: {
-        'fill-extrusion-color': '#cbc8c0',
-        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 7],
-        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.72,
-      },
-    },
-    firstLabel,
-  )
-}
-
-function installTrainLayers(
-  map: MapLibreMap,
-  getTrains: () => Train[],
-  onSelect: (entityID: string | undefined) => void,
-) {
-  if (!map.getSource('gotrace-routes')) {
-    map.addSource('gotrace-routes', {
-      type: 'geojson',
-      data: EMPTY_COLLECTION,
-    })
-    const firstLabel = map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id
-    map.addLayer({
-      id: 'gotrace-route-halo',
-      type: 'line',
-      source: 'gotrace-routes',
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: {
-        'line-color': ['concat', '#', ['get', 'color']],
-        'line-width': 8,
-        'line-opacity': 0.12,
-      },
-    }, firstLabel)
-    map.addLayer({
-      id: 'gotrace-route-lines',
-      type: 'line',
-      source: 'gotrace-routes',
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: {
-        'line-color': ['concat', '#', ['get', 'color']],
-        'line-width': 2.5,
-        'line-opacity': 0.68,
-      },
-    }, firstLabel)
-    map.addLayer({
-      id: 'gotrace-selected-route',
-      type: 'line',
-      source: 'gotrace-routes',
-      filter: ['==', ['get', 'route_id'], ''],
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: {
-        'line-color': '#ffffff',
-        'line-width': 4,
-        'line-opacity': 0.88,
-      },
-    }, firstLabel)
-  }
-
-  if (!map.getSource('gotrace-trains')) {
-    map.addSource('gotrace-trains', {
-      type: 'geojson',
-      data: EMPTY_COLLECTION,
-    })
-    const firstLabel = map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id
-    map.addLayer({
-      id: 'gotrace-train-hit-target',
-      type: 'circle',
-      source: 'gotrace-trains',
-      paint: {
-        'circle-radius': 22,
-        'circle-opacity': 0.01,
-        'circle-stroke-opacity': 0,
-      },
-    }, firstLabel)
-  }
-
-  map.on('click', 'gotrace-train-hit-target', (event) => {
-    const feature = event.features?.[0]
-    const entityID = feature?.properties?.entity_id
-    if (typeof entityID !== 'string') return
-    onSelect(entityID)
-    const train = getTrains().find((item) => item.entity_id === entityID)
-    if (train) {
-      map.flyTo({
-        center: [train.longitude, train.latitude],
-        zoom: Math.max(map.getZoom(), 15.2),
-        pitch: 62,
-        duration: 1100,
-      })
-    }
-  })
-  map.on('mouseenter', 'gotrace-train-hit-target', () => {
-    map.getCanvas().style.cursor = 'pointer'
-  })
-  map.on('mouseleave', 'gotrace-train-hit-target', () => {
-    map.getCanvas().style.cursor = ''
-  })
-}
-
-function TrainMap({ trains, selectedID, followedID, onSelect }: TrainMapProps) {
+function TrainMap({
+  trains,
+  selectedID,
+  followedID,
+  wholeLineRequest,
+  nearMeSignal,
+  unionStationSignal,
+  routeLabels,
+  onSelect,
+  stops,
+  routeColors,
+  onStopSelect,
+  stopFocusRequest,
+  trainFocusRequest,
+}: TrainMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | undefined>(undefined)
-  const trainModelLayerRef = useRef<TrainModelLayer | undefined>(undefined)
+  const flyToMyLocation = useCallback(() => {
+    const map = mapRef.current
+    if (!map || !navigator.geolocation) return
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        map.flyTo({
+          center: [position.coords.longitude, position.coords.latitude],
+          zoom: Math.max(map.getZoom(), 13.5),
+          duration: 1100,
+        })
+      },
+      () => {},
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 },
+    )
+  }, [])
+  const flyToUnionStation = useCallback(() => {
+    const map = mapRef.current
+    const station = stops.find((stop) => stop.id === UNION_STATION_STOP_ID)
+    if (!map || !station) return
+    map.flyTo({
+      center: [station.longitude, station.latitude],
+      zoom: Math.max(map.getZoom(), UNION_STATION_ZOOM),
+      duration: 1100,
+      essential: true,
+    })
+  }, [stops])
+
+  useEffect(() => {
+    if (unionStationSignal) flyToUnionStation()
+  }, [unionStationSignal, flyToUnionStation])
+
+  useEffect(() => {
+    if (nearMeSignal) flyToMyLocation()
+  }, [nearMeSignal, flyToMyLocation])
+  const overlayRef = useRef<HTMLDivElement>(null)
+  const pillsRef = useRef(new Map<string, PillElements>())
+  const [motion] = useState(() => new TrainMotion())
   const trainsRef = useRef(trains)
   const onSelectRef = useRef(onSelect)
   const selectedIDRef = useRef(selectedID)
   const followedIDRef = useRef(followedID)
-  const followedLocationRef = useRef<
-    { entityID: string; latitude: number; longitude: number } | undefined
-  >(undefined)
+  const followRef = useRef<FollowState>({ dragging: false })
   const [mapError, setMapError] = useState<string>()
   const [routesError, setRoutesError] = useState<string>()
   const [mapReady, setMapReady] = useState(false)
   const [routeShapes, setRouteShapes] = useState<ShapeFeature[]>([])
-  const routeShapesRef = useRef(routeShapes)
-
   trainsRef.current = trains
+  const onStopSelectRef = useRef(onStopSelect)
+  onStopSelectRef.current = onStopSelect
+  const routeLabelsRef = useRef(routeLabels)
+  routeLabelsRef.current = routeLabels
   onSelectRef.current = onSelect
   selectedIDRef.current = selectedID
   followedIDRef.current = followedID
-  routeShapesRef.current = routeShapes
 
   const activeRouteIDs = useMemo(
     () => [...new Set(trains.map((train) => train.route_id).filter((id): id is string => Boolean(id)))].sort(),
     [trains],
   )
   const activeRouteKey = activeRouteIDs.join('|')
-  const trainCollection = useMemo(
-    () => buildTrainCollection(trains),
-    [trains],
-  )
   const routeCollection = useMemo<FeatureCollection>(
     () => ({ type: 'FeatureCollection', features: routeShapes }),
     [routeShapes],
@@ -205,51 +155,34 @@ function TrainMap({ trains, selectedID, followedID, onSelect }: TrainMapProps) {
       pitch: 57,
       bearing: -12,
       maxPitch: 68,
+      minZoom: MIN_ZOOM,
       attributionControl: false,
     })
+    map.scrollZoom.setWheelZoomRate(WHEEL_ZOOM_RATE)
+    map.scrollZoom.setZoomRate(TRACKPAD_ZOOM_RATE)
     mapRef.current = map
-    map.addControl(
-      new NavigationControl({
-        showCompass: true,
-        showZoom: true,
-        visualizePitch: true,
-      }),
-      'top-right',
-    )
     map.addControl(
       new AttributionControl({ compact: true }),
       'bottom-left',
     )
-    const handleZoom = () =>
-      trainModelLayerRef.current?.update(trainsRef.current, selectedIDRef.current)
-    const handleDragEnd = () => {
-      const entityID = followedIDRef.current
-      if (!entityID) return
-      const train = trainsRef.current.find((item) => item.entity_id === entityID)
-      if (!train) return
-      map.easeTo({
-        center: [train.longitude, train.latitude],
-        duration: 500,
-        essential: true,
-      })
+    const handleDragStart = () => {
+      followRef.current.dragging = true
     }
-    map.on('zoom', handleZoom)
+    const handleDragEnd = () => {
+      followRef.current.dragging = false
+    }
+    map.on('dragstart', handleDragStart)
     map.on('dragend', handleDragEnd)
 
-    const handleLoad = () => {
+    const handleLoad = async () => {
       try {
-        addBuildings(map)
+        await loadStopPinImage(map)
         installTrainLayers(
           map,
           () => trainsRef.current,
           (entityID) => onSelectRef.current(entityID),
+          (stopID) => onStopSelectRef.current(stopID),
         )
-        const trainModelLayer = new TrainModelLayer(setMapError)
-        const firstLabel = map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id
-        map.addLayer(trainModelLayer, firstLabel)
-        trainModelLayerRef.current = trainModelLayer
-        trainModelLayer.setRouteShapes(routeShapesRef.current)
-        trainModelLayer.update(trainsRef.current, selectedIDRef.current)
         setMapReady(true)
         setMapError(undefined)
       } catch (error) {
@@ -267,11 +200,10 @@ function TrainMap({ trains, selectedID, followedID, onSelect }: TrainMapProps) {
     return () => {
       map.off('load', handleLoad)
       map.off('error', handleError)
-      map.off('zoom', handleZoom)
+      map.off('dragstart', handleDragStart)
       map.off('dragend', handleDragEnd)
       map.remove()
       mapRef.current = undefined
-      trainModelLayerRef.current = undefined
     }
   }, [])
 
@@ -289,6 +221,10 @@ function TrainMap({ trains, selectedID, followedID, onSelect }: TrainMapProps) {
             collections.flatMap((collection) =>
               collection.features.map((feature) => ({
                 ...feature,
+                geometry: {
+                  ...feature.geometry,
+                  coordinates: smoothShape(feature.geometry.coordinates),
+                },
                 properties: {
                   ...feature.properties,
                   color: feature.properties.color || '1684a8',
@@ -307,18 +243,44 @@ function TrainMap({ trains, selectedID, followedID, onSelect }: TrainMapProps) {
   }, [activeRouteKey, mapReady])
 
   useEffect(() => {
-    const map = mapRef.current
-    if (!map || !mapReady) return
-    const source = map.getSource('gotrace-trains') as GeoJSONSource | undefined
-    source?.setData(trainCollection)
-    map.triggerRepaint()
-  }, [trainCollection, mapReady])
+    if (!mapReady) return
+    motion.sync(trains, routeShapes)
+  }, [trains, routeShapes, mapReady, motion])
 
   useEffect(() => {
-    if (!mapReady) return
-    trainModelLayerRef.current?.setRouteShapes(routeShapes)
-    trainModelLayerRef.current?.update(trains, selectedID)
-  }, [trains, selectedID, routeShapes, mapReady])
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    let frameID = 0
+    let lastTime: number | undefined
+    let lastSourceWrite = Number.NEGATIVE_INFINITY
+    const tick = (time: number) => {
+      frameID = requestAnimationFrame(tick)
+      const deltaMs = lastTime === undefined ? 0 : time - lastTime
+      lastTime = time
+      const frames = motion.frame(Date.now(), deltaMs, selectedIDRef.current)
+      map.triggerRepaint()
+      const overlay = overlayRef.current
+      if (overlay) {
+        syncPills(map, overlay, pillsRef.current, frames, routeLabelsRef.current)
+      }
+      const followedID = followedIDRef.current
+      updateFollowCamera(
+        map,
+        followedID ? frames.find((frame) => frame.entity_id === followedID) : undefined,
+        followRef.current,
+        deltaMs,
+      )
+      if (time - lastSourceWrite >= TRAIN_FRAME_INTERVAL_MS) {
+        lastSourceWrite = time
+        const source = map.getSource('gotrace-trains') as GeoJSONSource | undefined
+        source?.setData(buildTrainCollection(frames))
+        const trails = map.getSource('gotrace-trails') as GeoJSONSource | undefined
+        trails?.setData(buildTrailCollection(frames))
+      }
+    }
+    frameID = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frameID)
+  }, [mapReady, motion])
 
   useEffect(() => {
     const map = mapRef.current
@@ -326,6 +288,13 @@ function TrainMap({ trains, selectedID, followedID, onSelect }: TrainMapProps) {
     const source = map.getSource('gotrace-routes') as GeoJSONSource | undefined
     source?.setData(routeCollection)
   }, [routeCollection, mapReady])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    const source = map.getSource('gotrace-stops') as GeoJSONSource | undefined
+    source?.setData(buildStopCollection(stops, routeColors))
+  }, [stops, routeColors, mapReady])
 
   useEffect(() => {
     const map = mapRef.current
@@ -337,48 +306,96 @@ function TrainMap({ trains, selectedID, followedID, onSelect }: TrainMapProps) {
   useEffect(() => {
     const map = mapRef.current
     if (!map || !mapReady) return
-    if (!followedID) {
-      followedLocationRef.current = undefined
-      return
-    }
+    followRef.current.center = undefined
+    followRef.current.bearing = undefined
+    if (!followedID) return
+    const train = trainsRef.current.find((item) => item.entity_id === followedID)
+    if (!train) return
+    map.flyTo({
+      center: [train.longitude, train.latitude],
+      zoom: Math.max(map.getZoom(), FOLLOW_ZOOM),
+      pitch: FOLLOW_PITCH,
+      duration: 1200,
+      essential: true,
+    })
+  }, [followedID, mapReady])
 
-    const train = trains.find((item) => item.entity_id === followedID)
-    if (!train) {
-      followedLocationRef.current = undefined
-      return
-    }
-
-    const previous = followedLocationRef.current
-    const hasMoved =
-      previous?.entityID !== followedID ||
-      previous.latitude !== train.latitude ||
-      previous.longitude !== train.longitude
-    if (hasMoved) {
-      const camera = {
-        center: [train.longitude, train.latitude] as [number, number],
-        essential: true,
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || !wholeLineRequest) return
+    const bounds = new LngLatBounds()
+    let count = 0
+    for (const feature of routeShapes) {
+      if (feature.properties.route_id !== wholeLineRequest.routeID) continue
+      if (feature.geometry.type !== 'LineString') continue
+      for (const [lng, lat] of feature.geometry.coordinates as [number, number][]) {
+        bounds.extend([lng, lat])
+        count++
       }
-      if (previous?.entityID !== followedID) {
+    }
+    if (count === 0) return
+    map.fitBounds(bounds, { padding: WHOLE_LINE_PADDING, duration: 1200, essential: true })
+  }, [wholeLineRequest, routeShapes, mapReady])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || !stopFocusRequest) return
+    const stop = stops.find((candidate) => candidate.id === stopFocusRequest.stopID)
+    if (!stop) return
+    map.easeTo({ center: [stop.longitude, stop.latitude], zoom: Math.max(map.getZoom(), 13), duration: 900, essential: true })
+  }, [stopFocusRequest, stops, mapReady])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || !trainFocusRequest) return
+    const train = trainsRef.current.find((item) => item.entity_id === trainFocusRequest.entityID)
+    if (!train) return
+    map.flyTo({
+      center: [train.longitude, train.latitude],
+      zoom: Math.max(map.getZoom(), TRAIN_FOCUS_ZOOM),
+      duration: 1200,
+      essential: true,
+    })
+  }, [trainFocusRequest, mapReady])
+
+  useEffect(() => {
+    const overlay = overlayRef.current
+    if (!overlay) return
+    const handleClick = (event: MouseEvent) => {
+      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-entity-id]')
+      const entityID = target?.dataset.entityId
+      if (!entityID) return
+      onSelectRef.current(entityID)
+      const train = trainsRef.current.find((item) => item.entity_id === entityID)
+      const map = mapRef.current
+      if (train && map) {
         map.flyTo({
-          ...camera,
+          center: [train.longitude, train.latitude],
           zoom: Math.max(map.getZoom(), 15.2),
-          pitch: 62,
-          duration: 1100,
+          duration: 900,
+          essential: true,
         })
-      } else {
-        map.easeTo({ ...camera, duration: 700 })
-      }
-      followedLocationRef.current = {
-        entityID: followedID,
-        latitude: train.latitude,
-        longitude: train.longitude,
       }
     }
-  }, [followedID, trains, mapReady])
+    overlay.addEventListener('click', handleClick)
+    return () => overlay.removeEventListener('click', handleClick)
+  }, [mapReady])
 
   return (
     <div className="map-wrap">
       <div ref={containerRef} className="train-map" aria-label="Live GO Transit train map" />
+      <div ref={overlayRef} className="train-pills" />
+      <MapControls
+        onZoomIn={() => {
+          const map = mapRef.current
+          if (map) stepZoom(map, ZOOM_BUTTON_STEP)
+        }}
+        onZoomOut={() => {
+          const map = mapRef.current
+          if (map) stepZoom(map, -ZOOM_BUTTON_STEP)
+        }}
+        onLocate={flyToMyLocation}
+      />
       {(mapError || routesError) && (
         <div className="map-warning" role="status">
           <span>{mapError ? `Map: ${mapError}` : `Route shapes: ${routesError}`}</span>

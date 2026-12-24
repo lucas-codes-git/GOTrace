@@ -1,0 +1,47 @@
+.card-handle {
+  display: none;
+}
+
+.train-card-header,
+.route-ident,
+.train-state,
+.card-footer {
+  display: flex;
+  align-items: center;
+}
+
+.train-card-header {
+  justify-content: space-between;
+}
+
+.card-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-left: 12px;
+}
+
+.follow-toggle {
+  min-height: 31px;
+  padding: 0 12px;
+  border: 1px solid rgba(20, 127, 164, 0.24);
+  border-radius: 10px;
+  background: rgba(20, 127, 164, 0.07);
+  color: #126d8c;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.follow-toggle.is-following {
+  border-color: rgba(131, 191, 49, 0.38);
+  background: rgba(131, 191, 49, 0.13);
+  color: #526f27;
+}
+
+.follow-toggle:focus-visible,
+.close-card:focus-visible {
+  outline: 2px solid #147fa4;
+  outline-offset: 2px;
+}

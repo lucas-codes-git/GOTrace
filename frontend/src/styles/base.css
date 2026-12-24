@@ -1,0 +1,41 @@
+:root {
+  font-family: 'DM Sans', sans-serif;
+  color: #1c2528;
+  background: #e9e8e3;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  --ink: #1c2528;
+  --muted: #798080;
+  --green: #83bf31;
+  --line: rgba(28, 37, 40, 0.12);
+  --card: rgba(250, 250, 247, 0.94);
+  --mono: 'DM Mono', monospace;
+  --display: 'Space Grotesk', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  min-width: 360px;
+  overflow: hidden;
+}
+
+button,
+a {
+  color: inherit;
+  font: inherit;
+}
