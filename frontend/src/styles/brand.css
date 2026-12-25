@@ -24,6 +24,17 @@
   line-height: 1;
 }
 
+.brand-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand-mobile-toggle {
+  display: none;
+}
+
 .brand-go {
   color: #2e9d4a;
 }

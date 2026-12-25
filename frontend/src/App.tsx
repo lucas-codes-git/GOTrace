@@ -21,6 +21,7 @@ function App() {
   const [selectedID, setSelectedID] = useState<string>()
   const [selectedStopID, setSelectedStopID] = useState<string>()
   const [followedID, setFollowedID] = useState<string>()
+  const [mobileControlsMinimized, setMobileControlsMinimized] = useState(true)
   const [trainCardMinimized, setTrainCardMinimized] = useState(false)
   const [selectedRouteID, setSelectedRouteID] = useState('')
   const [selectedDirection, setSelectedDirection] = useState('')
@@ -62,6 +63,7 @@ function App() {
   }
 
   function selectRoute(routeID: string) {
+    setMobileControlsMinimized(true)
     setSelectedRouteID(routeID)
     setSelectedDirection('')
     selectTrain(undefined)
@@ -204,6 +206,10 @@ function App() {
 
       <BrandCard
         hidden={Boolean(selectedTrain || selectedStop)}
+        mobileMinimized={mobileControlsMinimized}
+        onToggleMobileMinimized={() =>
+          setMobileControlsMinimized((minimized) => !minimized)
+        }
         feedIsFresh={feedIsFresh}
         liveTrainCount={liveTrainCount}
         routes={routeOptions}

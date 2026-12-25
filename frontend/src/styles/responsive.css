@@ -25,6 +25,41 @@
     left: 10px;
     width: auto;
     padding: 12px 14px 10px;
+    max-height: calc(100vh - 20px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .brand-card.mobile-minimized {
+    right: auto;
+    width: auto;
+    max-width: calc(100vw - 20px);
+    padding: 10px 12px;
+    overflow: visible;
+  }
+
+  .brand-card.mobile-minimized .brand-card-content {
+    display: none;
+  }
+
+  .brand-mobile-toggle {
+    display: grid;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: #eeefeb;
+    color: #414b49;
+    cursor: pointer;
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .brand-mobile-toggle:focus-visible {
+    outline: 2px solid #147fa4;
+    outline-offset: 2px;
   }
 
   .brand-wordmark {
@@ -60,6 +95,16 @@
   .map-warning {
     top: auto;
     bottom: 120px;
+  }
+
+  .train-map .maplibregl-ctrl-bottom-left {
+    bottom: 30px;
+  }
+
+  .train-map .maplibregl-ctrl-bottom-left > .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    box-sizing: border-box;
+    max-width: calc(100vw - 20px);
+    white-space: normal;
   }
 
   .empty-card {
