@@ -32,9 +32,9 @@ if ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?METROLINX_KEY[[:space:]]*=[[:sp
   exit 1
 fi
 
-for filename in routes.txt trips.txt stops.txt shapes.txt; do
+for filename in routes.txt trips.txt stops.txt stop_times.txt shapes.txt; do
   if [[ ! -f "$GTFS_DIR/$filename" ]]; then
-    printf 'Error: missing %s. Put routes.txt, trips.txt, stops.txt, and shapes.txt in data/gtfs/go.\n' "$filename" >&2
+    printf 'Error: missing %s. Put routes.txt, trips.txt, stops.txt, stop_times.txt, and shapes.txt in data/gtfs/go.\n' "$filename" >&2
     exit 1
   fi
 done

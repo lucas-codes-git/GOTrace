@@ -95,7 +95,7 @@ function BrandCard({
         aria-expanded={aboutOpen}
         onClick={onToggleAbout}
       >
-        About GoTrace
+        About & data use
       </button>
       {aboutOpen && (
         <div className="about-text">
@@ -103,7 +103,25 @@ function BrandCard({
             Trains interpolate along their trip shape between feed fixes; positions are never extrapolated.
           </p>
           <p>
-            Data: Metrolinx GO Transit GTFS and GTFS-realtime feeds, © OpenStreetMap contributors, © CARTO. Not affiliated with Metrolinx.
+            Data used in this product or service is provided with the permission of Metrolinx.
+            Metrolinx makes no representations or warranties of any kind, express or implied,
+            with respect to the Data and assumes no responsibility for the accuracy or currency
+            of the data used in this product or service.
+          </p>
+          <p>
+            Data: Metrolinx GO Transit GTFS and GTFS-realtime feeds, © OpenStreetMap contributors,
+            © CARTO. Not affiliated with Metrolinx.
+          </p>
+          <p>
+            See the{' '}
+            <a
+              href="https://www.gotransit.com/en/partner-with-us/software-developers"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Metrolinx Access and Use Agreement
+            </a>
+            .
           </p>
         </div>
       )}

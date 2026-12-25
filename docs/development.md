@@ -5,7 +5,7 @@
 - Go (matching `go.mod`)
 - Node.js with npm
 - A Metrolinx API key
-- Static GTFS files for GO Transit in `data/gtfs/go`: `routes.txt`, `trips.txt`, `stops.txt`, `stop_times.txt`, `agency.txt`, `calendar_dates.txt`,and `shapes.txt`
+- Static GTFS files for GO Transit in `data/gtfs/go`: `routes.txt`, `trips.txt`, `stops.txt`, `stop_times.txt`, and `shapes.txt`
 
 ## Setup
 
@@ -71,4 +71,5 @@ npm run build
 
 ## Related docs
 
+- [deployment.md](./deployment.md): deploying the app to Render.
 - [3d-train-model.md](./3d-train-model.md): why the 3D GLB train model was dropped, and what to check if it is revisited.

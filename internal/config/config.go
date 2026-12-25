@@ -1,23 +1,24 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
 
 func Load() (Config, error) {
 	err := godotenv.Load(".env")
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Config{},
 			fmt.Errorf("loading .env file: %w", err)
 	}
 
-	key := os.Getenv("METROLINX_KEY")
+	key := strings.TrimSpace(os.Getenv("METROLINX_KEY"))
 	if key == "" {
-		return Config{},
-			fmt.Errorf("Missing key var: %s", key)
+		return Config{}, fmt.Errorf("METROLINX_KEY is required")
 	}
 
 	return Config{

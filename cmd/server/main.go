@@ -5,10 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"time"
 	_ "time/tzdata"
 
@@ -26,7 +30,7 @@ func main() {
 }
 
 func run() error {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	cfg, err := config.Load()
@@ -50,11 +54,19 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("creating HTTP handler: %w", err)
 	}
+	httpHandler, err := newHTTPHandler(handler, os.Getenv("WEB_DIR"))
+	if err != nil {
+		return err
+	}
+	address, err := listenAddress(os.Getenv("PORT"))
+	if err != nil {
+		return err
+	}
 
 	client := metrolinx.NewClient(cfg)
 	server := &http.Server{
-		Addr:              ":8080",
-		Handler:           handler,
+		Addr:              address,
+		Handler:           httpHandler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -73,7 +85,7 @@ func run() error {
 	go pollVehiclePositions(ctx, client, staticData, handler)
 	go pollAlerts(ctx, client, handler)
 
-	slog.Info("HTTP API listening", "address", server.Addr)
+	slog.Info("HTTP server listening", "address", server.Addr)
 	err = server.ListenAndServe()
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		stop()
@@ -83,4 +95,16 @@ func run() error {
 
 	<-shutdownDone
 	return nil
+}
+
+func listenAddress(port string) (string, error) {
+	port = strings.TrimSpace(port)
+	if port == "" {
+		port = "8080"
+	}
+	portNumber, err := strconv.Atoi(port)
+	if err != nil || portNumber < 1 || portNumber > 65535 {
+		return "", fmt.Errorf("invalid PORT %q: expected a number from 1 to 65535", port)
+	}
+	return net.JoinHostPort("", port), nil
 }

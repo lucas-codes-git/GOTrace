@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: gotrace
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: METROLINX_KEY
+        sync: false
