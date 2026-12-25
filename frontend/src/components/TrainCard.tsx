@@ -7,7 +7,9 @@ interface TrainCardProps {
   upcomingStops: UpcomingStop[]
   alerts: ServiceAlert[]
   following: boolean
+  minimized: boolean
   onBack: () => void
+  onToggleMinimized: () => void
   onToggleFollow: () => void
   onWholeLine: () => void
 }
@@ -18,12 +20,17 @@ function TrainCard({
   upcomingStops,
   alerts,
   following,
+  minimized,
   onBack,
+  onToggleMinimized,
   onToggleFollow,
   onWholeLine,
 }: TrainCardProps) {
   return (
-    <section className="train-card" aria-label="Selected train details">
+    <section
+      className={`train-card ${minimized ? 'is-minimized' : ''}`}
+      aria-label="Selected train details"
+    >
       <div className="train-card-top">
         <button
           type="button"
@@ -47,6 +54,20 @@ function TrainCard({
             ? `to ${train.direction_name}`
             : route?.long_name || train.route_name || 'GO Transit train'}
         </div>
+        <button
+          type="button"
+          className="train-card-minimize"
+          onClick={onToggleMinimized}
+          aria-label={minimized ? 'Show train details' : 'Minimize details and follow train'}
+          aria-expanded={!minimized}
+        >
+          {minimized ? '+' : '−'}
+        </button>
+      </div>
+
+      <div className="train-card-minimized-status">
+        <span className="state-indicator" />
+        <span>{following ? 'Following train' : 'Train selected'} · {trainStatus(train)}</span>
       </div>
 
       <div className="train-state">

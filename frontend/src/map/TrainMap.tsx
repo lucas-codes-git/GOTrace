@@ -49,6 +49,7 @@ interface TrainMapProps {
 
 // Space left for the selected-train panel at the top left.
 const WHOLE_LINE_PADDING = { top: 70, bottom: 120, left: 380, right: 70 }
+const WHOLE_LINE_MOBILE_PADDING = { top: 280, bottom: 110, left: 20, right: 20 }
 // Union Station GO stop_id in the GTFS feed.
 const UNION_STATION_STOP_ID = 'UN'
 const UNION_STATION_ZOOM = 15
@@ -334,7 +335,10 @@ function TrainMap({
       }
     }
     if (count === 0) return
-    map.fitBounds(bounds, { padding: WHOLE_LINE_PADDING, duration: 1200, essential: true })
+    const padding = map.getContainer().clientWidth <= 640
+      ? WHOLE_LINE_MOBILE_PADDING
+      : WHOLE_LINE_PADDING
+    map.fitBounds(bounds, { padding, duration: 1200, essential: true })
   }, [wholeLineRequest, routeShapes, mapReady])
 
   useEffect(() => {

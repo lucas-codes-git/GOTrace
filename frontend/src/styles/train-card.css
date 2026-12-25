@@ -66,8 +66,53 @@
 }
 
 .train-card .route-title {
+  flex: 1 1 auto;
+  min-width: 0;
   max-width: 240px;
   font-size: 17px;
+}
+
+.train-card-minimize {
+  display: grid;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #eeefeb;
+  color: #414b49;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.train-card-minimize:focus-visible {
+  outline: 2px solid #147fa4;
+  outline-offset: 2px;
+}
+
+.train-card-minimized-status {
+  display: none;
+}
+
+.train-card.is-minimized {
+  max-height: none;
+  overflow: visible;
+  padding: 10px 12px;
+}
+
+.train-card.is-minimized > :not(.train-card-top):not(.train-card-minimized-status) {
+  display: none;
+}
+
+.train-card.is-minimized .train-card-minimized-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: #43514e;
+  font-size: 11px;
 }
 
 .train-location {

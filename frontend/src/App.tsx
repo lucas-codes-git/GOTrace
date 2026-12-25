@@ -21,6 +21,7 @@ function App() {
   const [selectedID, setSelectedID] = useState<string>()
   const [selectedStopID, setSelectedStopID] = useState<string>()
   const [followedID, setFollowedID] = useState<string>()
+  const [trainCardMinimized, setTrainCardMinimized] = useState(false)
   const [selectedRouteID, setSelectedRouteID] = useState('')
   const [selectedDirection, setSelectedDirection] = useState('')
   const [aboutOpen, setAboutOpen] = useState(false)
@@ -39,6 +40,7 @@ function App() {
 
   function selectTrain(entityID: string | undefined) {
     setSelectedID(entityID)
+    setTrainCardMinimized(false)
     if (entityID) setSelectedStopID(undefined)
     setFollowedID((current) =>
       current && current !== entityID ? undefined : current,
@@ -47,6 +49,7 @@ function App() {
 
   function selectStop(stopID: string) {
     setSelectedStopID(stopID)
+    setTrainCardMinimized(false)
     setStopScopeID(undefined)
     setSelectedID(undefined)
     setFollowedID(undefined)
@@ -58,20 +61,38 @@ function App() {
     setStopFocusRequest({ stopID, nonce: Date.now() })
   }
 
-  function searchSelectRoute(routeID: string) {
+  function selectRoute(routeID: string) {
     setSelectedRouteID(routeID)
     setSelectedDirection('')
     selectTrain(undefined)
     setSelectedStopID(undefined)
     setStopScopeID(undefined)
-    setWholeLineRequest({ routeID, nonce: Date.now() })
+    if (routeID) setWholeLineRequest({ routeID, nonce: Date.now() })
+  }
+
+  function selectDirection(key: string) {
+    setSelectedDirection(key)
+    if (!key) {
+      selectTrain(undefined)
+      if (selectedRouteID) {
+        setWholeLineRequest({ routeID: selectedRouteID, nonce: Date.now() })
+      }
+      return
+    }
+    const train = trainsOnLine.find((item) => directionKey(item) === key)
+    if (!train) {
+      selectTrain(undefined)
+      return
+    }
+    selectTrain(train.entity_id)
+    setTrainFocusRequest({ entityID: train.entity_id, nonce: Date.now() })
   }
 
   // Selects a live train on the line and flies to it. Falls back to fitting the line if none is reporting.
   function focusLine(routeID: string) {
     const train = snapshot?.trains.find((item) => item.route_id === routeID)
     if (!train) {
-      searchSelectRoute(routeID)
+      selectRoute(routeID)
       return
     }
     setSelectedRouteID(routeID)
@@ -189,17 +210,12 @@ function App() {
         stops={stops}
         selectedRouteID={selectedRouteID}
         onRouteFilter={(routeID) => {
-          setSelectedRouteID(routeID)
-          setSelectedDirection('')
-          selectTrain(undefined)
+          selectRoute(routeID)
         }}
         directionOptions={directionOptions}
         selectedDirection={selectedDirection}
-        onDirectionFilter={(key) => {
-          setSelectedDirection(key)
-          selectTrain(undefined)
-        }}
-        onSearchRoute={searchSelectRoute}
+        onDirectionFilter={selectDirection}
+        onSearchRoute={selectRoute}
         onFocusLine={focusLine}
         onSearchStop={searchSelectStop}
         aboutOpen={aboutOpen}
@@ -232,7 +248,12 @@ function App() {
           upcomingStops={selectedUpcomingStops}
           alerts={selectedAlerts}
           following={followedID === selectedTrain.entity_id}
+          minimized={trainCardMinimized}
           onBack={() => selectTrain(undefined)}
+          onToggleMinimized={() => {
+            if (!trainCardMinimized) setFollowedID(selectedTrain.entity_id)
+            setTrainCardMinimized((minimized) => !minimized)
+          }}
           onToggleFollow={() =>
             setFollowedID((current) =>
               current === selectedTrain.entity_id ? undefined : selectedTrain.entity_id,

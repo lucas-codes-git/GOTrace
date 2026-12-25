@@ -80,6 +80,11 @@
     padding: 12px 16px 13px;
   }
 
+  .train-card.is-minimized {
+    width: min(330px, calc(100vw - 20px));
+    padding: 10px 12px;
+  }
+
   .card-handle {
     display: block;
     width: 34px;

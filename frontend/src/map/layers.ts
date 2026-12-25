@@ -57,10 +57,10 @@ export function installTrainLayers(
       id: 'gotrace-stop-markers',
       type: 'symbol',
       source: 'gotrace-stops',
-      minzoom: 11,
+      minzoom: 7,
       layout: {
         'icon-image': STOP_PIN_IMAGE,
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 0.95],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 7, 0.38, 11, 0.6, 15, 0.95],
         'icon-anchor': 'bottom',
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
@@ -126,10 +126,10 @@ export function installTrainLayers(
       type: 'circle',
       source: 'gotrace-trains',
       paint: {
-        'circle-radius': ['case', ['get', 'selected'], 13, 10],
-        'circle-color': ['case', ['get', 'stale'], '#7d8790', ['concat', '#', ['get', 'color']]],
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': ['case', ['get', 'selected'], 4, 2.5],
+        'circle-radius': ['case', ['get', 'selected'], 8, 6],
+        'circle-color': ['concat', '#', ['get', 'color']],
+        'circle-stroke-color': '#000000',
+        'circle-stroke-width': ['case', ['get', 'selected'], 3, 2.5],
       },
     })
   }

@@ -20,7 +20,6 @@ export function buildTrainCollection(frames: TrainFrame[]): FeatureCollection<Po
       properties: {
         entity_id: frame.entity_id,
         color: frame.color,
-        stale: frame.stale,
         selected: frame.selected,
       },
     })),

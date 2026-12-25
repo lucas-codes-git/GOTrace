@@ -24,6 +24,7 @@ const DEFAULT_COLOR = '1684a8'
 export interface TrainFrame {
   entity_id: string
   route_id: string
+  route_name?: string
   color: string
   longitude: number
   latitude: number
@@ -65,8 +66,8 @@ interface TrainState {
 }
 
 const HEADING_SAMPLE_SPAN = 0.01
-/** Time for the display position to catch up with a new plan. Velocity carries across polls, so there is no restart stutter. */
-const POSITION_SMOOTH_TIME_SECONDS = 0.45
+/** Time for the display position to catch up with a new plan without visibly changing speed on each feed update. */
+const POSITION_SMOOTH_TIME_SECONDS = 1.5
 
 function shortestAngle(delta: number): number {
   return Math.atan2(Math.sin(delta), Math.cos(delta))
@@ -250,6 +251,7 @@ export class TrainMotion {
       frames.push({
         entity_id: entityID,
         route_id: routeID,
+        route_name: train.route_name,
         color: this.routeColors.get(routeID) ?? DEFAULT_COLOR,
         longitude,
         latitude,

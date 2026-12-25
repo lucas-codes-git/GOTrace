@@ -51,7 +51,7 @@ export function syncPills(
       pills.set(frame.entity_id, pill)
       overlay.append(pill.anchor)
     }
-    const routeText = routeLabels[frame.route_id] ?? frame.route_id
+    const routeText = routeLabels[frame.route_id] || frame.route_name || frame.route_id || 'GO'
     if (pill.routeText !== routeText || pill.stopText !== frame.stop_label) {
       pill.body.setAttribute('aria-label', pillLabel(routeText, frame.stop_label))
     }
